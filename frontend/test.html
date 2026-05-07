@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>单元测试 — 2025年度个人总结</title>
+  <style>
+    :root {
+      --pass: #10b981;
+      --fail: #ef4444;
+      --warn: #f59e0b;
+      --bg: #0f172a;
+      --card-bg: rgba(30, 41, 59, 0.85);
+      --text: #f1f5f9;
+      --text2: #94a3b8;
+      --border: rgba(148, 163, 184, 0.1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 40px 24px; line-height: 1.6; }
+    h1 { font-size: 2rem; margin-bottom: 8px; }
+    .summary { color: var(--text2); margin-bottom: 32px; font-size: 0.95rem; }
+    .suite { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+    .suite h2 { font-size: 1.2rem; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .suite h2 .badge { font-size: 0.75rem; padding: 2px 10px; border-radius: 99px; font-weight: 600; color: #fff; }
+    .badge-pass { background: var(--pass); }
+    .badge-fail { background: var(--fail); }
+    .badge-warn { background: var(--warn); }
+    .case { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    .case:last-child { border-bottom: none; }
+    .icon { font-weight: 700; width: 20px; text-align: center; flex-shrink: 0; }
+    .icon-pass { color: var(--pass); }
+    .icon-fail { color: var(--fail); }
+    .icon-warn { color: var(--warn); }
+    .name { flex: 1; }
+    .detail { color: var(--text2); font-size: 0.82rem; max-width: 500px; word-break: break-all; }
+    .total-bar { position: fixed; top: 0; left: 0; right: 0; padding: 12px 24px; font-weight: 600; font-size: 0.95rem; text-align: center; z-index: 9999; color: #fff; }
+    .total-bar.all-pass { background: var(--pass); }
+    .total-bar.has-fail { background: var(--fail); }
+    .loading-bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--card-bg); border: 1px solid var(--border); padding: 12px 28px; border-radius: 99px; color: var(--text2); z-index: 9999; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:.7} 50%{opacity:1} }
+    #test-iframe { display: none; }
+  </style>
+</head>
+<body>
+
+<h1>🧪 测试报告 — 真实页面集成测试</h1>
+<p class="summary" id="summary">正在加载真实页面并执行测试…</p>
+<div id="results"></div>
+
+<iframe id="test-iframe" src="index.html"></iframe>
+
+<script>
+(function () {
+  const results = [];
+  let passCount = 0;
+  let failCount = 0;
+
+  function assert(condition, testName, detail) {
+    if (condition) { passCount++; results.push({ name: testName, pass: true, detail: '' }); }
+    else { failCount++; results.push({ name: testName, pass: false, detail: detail || '断言失败' }); }
+  }
+
+  function assertEqual(actual, expected, testName) {
+    if (actual === expected) { passCount++; results.push({ name: testName, pass: true, detail: '' }); }
+    else { failCount++; results.push({ name: testName, pass: false, detail: '期望: ' + JSON.stringify(expected) + ' | 实际: ' + JSON.stringify(actual) }); }
+  }
+
+  function assertIncludes(haystack, needle, testName) {
+    if (haystack && haystack.includes(needle)) { passCount++; results.push({ name: testName, pass: true, detail: '' }); }
+    else { failCount++; results.push({ name: testName, pass: false, detail: '期望包含: "' + needle + '" | 实际前200字: ' + String(haystack).substring(0, 200) }); }
+  }
+
+  function assertTruthy(val, testName, detail) { assert(!!val, testName, detail || '期望为真值'); }
+
+  function assertFalsy(val, testName, detail) { assert(!val, testName, detail || '期望为假值'); }
+
+  function runSuite(title, fn, isReverse) {
+    const before = results.length;
+    fn();
+    const suiteResults = results.splice(before);
+    const sp = suiteResults.filter(function(r){return r.pass}).length;
+    const sf = suiteResults.filter(function(r){return !r.pass}).length;
+    renderSuite(title, suiteResults, sp, sf, isReverse);
+  }
+
+  function renderSuite(title, cases, sp, sf, isReverse) {
+    const container = document.getElementById('results');
+    const div = document.createElement('div');
+    div.className = 'suite';
+    var badgeClass, badgeText;
+    if (isReverse) {
+      badgeClass = sf > 0 ? 'badge-pass' : 'badge-fail';
+      badgeText = sf > 0 ? ('反向验证通过 — 预期 ' + sf + ' 失败') : ('⚠ 反向验证异常 — 应该失败但全部通过');
+    } else {
+      badgeClass = sf > 0 ? 'badge-fail' : 'badge-pass';
+      badgeText = sf > 0 ? (sp + ' 通过 / ' + sf + ' 失败') : (sp + ' 全部通过');
+    }
+    div.innerHTML = '<h2>' + title + ' <span class="badge ' + badgeClass + '">' + badgeText + '</span></h2>';
+    cases.forEach(function(c) {
+      var row = document.createElement('div');
+      row.className = 'case';
+      var iconClass, iconChar;
+      if (isReverse) {
+        iconClass = c.pass ? 'icon-fail' : 'icon-pass';
+        iconChar = c.pass ? '✗（未捕获错误）' : '✓（正确捕获）';
+      } else {
+        iconClass = c.pass ? 'icon-pass' : 'icon-fail';
+        iconChar = c.pass ? '✓' : '✗';
+      }
+      row.innerHTML =
+        '<span class="icon ' + iconClass + '">' + iconChar + '</span>' +
+        '<span class="name">' + c.name + '</span>' +
+        (c.detail ? '<span class="detail">' + c.detail + '</span>' : '');
+      div.appendChild(row);
+    });
+    container.appendChild(div);
+  }
+
+  function renderSummary() {
+    var el = document.getElementById('summary');
+    var total = passCount + failCount;
+    el.textContent = '共 ' + total + ' 项正向测试 + 反向验证，' + passCount + ' 通过，' + failCount + ' 失败';
+    var bar = document.createElement('div');
+    bar.className = 'total-bar ' + (failCount > 0 ? 'has-fail' : 'all-pass');
+    bar.textContent = failCount > 0
+      ? ('⚠ ' + failCount + ' 项测试未通过')
+      : ('✓ 全部 ' + total + ' 项测试通过（含反向验证）');
+    document.body.prepend(bar);
+    var lb = document.querySelector('.loading-bar');
+    if (lb) lb.remove();
+  }
+
+  /* ========== 主流程：iframe 加载真实页面后执行 ========== */
+
+  var iframe = document.getElementById('test-iframe');
+
+  function waitForPageReady(win, doc) {
+    return new Promise(function(resolve) {
+      function check() {
+        try {
+          var sc = doc.getElementById('summary-content');
+          var pg = doc.getElementById('project-gallery');
+          var zc = doc.getElementById('zentaoChart');
+          var gc = doc.getElementById('gitChart');
+          if (sc && pg && zc && gc &&
+              sc.innerHTML.length > 10 &&
+              pg.innerHTML.length > 10 &&
+              typeof win.Chart !== 'undefined') {
+            resolve();
+          } else {
+            setTimeout(check, 80);
+          }
+        } catch(e) {
+          setTimeout(check, 80);
+        }
+      }
+      check();
+    });
+  }
+
+  function getWinDoc() {
+    var win = iframe.contentWindow;
+    var doc = win.document;
+    return { win: win, doc: doc };
+  }
+
+  function runAllTests() {
+    var _ref = getWinDoc();
+    var win = _ref.win;
+    var doc = _ref.doc;
+
+    // ===== 1. Markdown 渲染（真实页面的 loadMarkdown 结果）=====
+    runSuite('Markdown 渲染（真实 DOM）', function() {
+      var contentDiv = doc.getElementById('summary-content');
+      assertTruthy(contentDiv !== null, '#summary-content 元素存在');
+
+      // 如果 main.js 的 loadMarkdown 出错，这里会显示错误信息
+      var hasErrorDiv = contentDiv.querySelector('[style*="color"]') ||
+                         contentDiv.textContent.includes('内容加载失败');
+      assertFalsy(hasErrorDiv,
+        'loadMarkdown 未抛出错误（无"内容加载失败"提示）',
+        'main.js 的 loadMarkdown 函数运行出错');
+
+      // 核心标题
+      var h1s = contentDiv.querySelectorAll('h1');
+      assertTruthy(h1s.length >= 1, '渲染后包含至少 1 个 <h1>');
+      assertTruthy(h1s[0].textContent.includes('专业成就'),
+        '<h1> 内容包含"专业成就"', 'h1 文本: ' + h1s[0].textContent);
+
+      var h2s = contentDiv.querySelectorAll('h2');
+      assertTruthy(h2s.length >= 1, '渲染后包含至少 1 个 <h2>');
+      assertTruthy(h2s[0].textContent.includes('核心成就'),
+        '第一个 <h2> 内容包含"核心成就"');
+
+      var h3s = contentDiv.querySelectorAll('h3');
+      assertTruthy(h3s.length >= 1, '渲染后包含至少 1 个 <h3>');
+      assertTruthy(h3s[0].textContent.includes('平台性能优化'),
+        '第一个 <h3> 内容包含"平台性能优化"');
+
+      // strong 标签
+      assertTruthy(contentDiv.querySelector('strong') !== null,
+        '渲染后包含 <strong> 元素');
+      assertTruthy(contentDiv.textContent.includes('高级全栈工程师'),
+        '文本包含"高级全栈工程师"');
+
+      // ul 列表
+      var lists = contentDiv.querySelectorAll('ul');
+      assertTruthy(lists.length >= 1, '渲染后包含 <ul> 列表元素');
+      var firstListItems = lists[0].querySelectorAll('li');
+      assertTruthy(firstListItems.length >= 1, '<ul> 中有 <li> 子元素');
+
+      // hr 分隔线
+      assertTruthy(contentDiv.querySelector('hr') !== null,
+        '渲染后包含 <hr> 分隔线元素');
+
+      // 完整性检查：关键文本片段都存在
+      var bodyText = contentDiv.textContent;
+      assertIncludes(bodyText, '减少了 40%', '文本包含"减少了 40%"');
+      assertIncludes(bodyText, '服务器负载', '文本包含"服务器负载"');
+      assertIncludes(bodyText, 'GitHub Actions', '文本包含"GitHub Actions"');
+      assertIncludes(bodyText, 'Rust', '文本包含技术关键词"Rust"');
+      assertIncludes(bodyText, 'Agentic AI', '文本包含"Agentic AI"');
+      assertIncludes(bodyText, '开源至少 2 个内部工具', '文本包含 2026 年目标');
+    });
+
+    // ===== 2. 图表（真实页面的 Chart 实例）=====
+    runSuite('图表渲染（真实 Chart 实例）', function() {
+      assertTruthy(typeof win.Chart !== 'undefined',
+        'Chart.js 在页面中可用（全局变量存在）');
+
+      var zentaoCanvas = doc.getElementById('zentaoChart');
+      var gitCanvas = doc.getElementById('gitChart');
+      assertTruthy(zentaoCanvas !== null, 'zentaoChart canvas 存在于真实页面');
+      assertTruthy(gitCanvas !== null, 'gitChart canvas 存在于真实页面');
+
+      // Chart.js 会将实例挂载在 canvas 上
+      var zentaoChartInstance = win.Chart.getChart(zentaoCanvas);
+      var gitChartInstance = win.Chart.getChart(gitCanvas);
+
+      assertTruthy(zentaoChartInstance !== undefined && zentaoChartInstance !== null,
+        'zentaoChart 已创建 Chart 实例（main.js 的 renderCharts 成功执行）');
+      assertTruthy(gitChartInstance !== undefined && gitChartInstance !== null,
+        'gitChart 已创建 Chart 实例（main.js 的 renderCharts 成功执行）');
+
+      // 禅道 doughnut 图
+      assertEqual(zentaoChartInstance.config.type, 'doughnut',
+        '禅道图表类型为 doughnut');
+      assertEqual(zentaoChartInstance.data.labels.length, 4,
+        '禅道图表标签数 = 4（致命/严重/一般/轻微）');
+      assertIncludes(zentaoChartInstance.data.labels.join(','), '致命',
+        '标签包含"致命"');
+      assertEqual(zentaoChartInstance.data.datasets[0].data[0], 5,
+        '"致命"缺陷数据值为 5');
+      assertEqual(zentaoChartInstance.data.datasets[0].data[1], 20,
+        '"严重"缺陷数据值为 20');
+      assertEqual(zentaoChartInstance.data.datasets[0].data[2], 60,
+        '"一般"缺陷数据值为 60');
+      assertEqual(zentaoChartInstance.data.datasets[0].data[3], 15,
+        '"轻微"缺陷数据值为 15');
+
+      // Git bar 图
+      assertEqual(gitChartInstance.config.type, 'bar',
+        'Git 图表类型为 bar');
+      assertEqual(gitChartInstance.data.datasets.length, 2,
+        'Git 图表数据集数量 = 2（代码提交 + 代码合并）');
+      assertEqual(gitChartInstance.data.labels.length, 12,
+        '月份标签数量 = 12');
+      assertIncludes(gitChartInstance.data.datasets[0].label, '代码提交',
+        '第 1 个数据集 label 为"代码提交"');
+      assertIncludes(gitChartInstance.data.datasets[1].label, '代码合并',
+        '第 2 个数据集 label 为"代码合并"');
+      assertEqual(gitChartInstance.data.datasets[0].data[11], 320,
+        '12月代码提交数 = 320');
+      assertEqual(gitChartInstance.data.datasets[1].data[11], 45,
+        '12月代码合并数 = 45');
+
+      // Chart 默认配置被修改（main.js 设置了）
+      assertTruthy(win.Chart.defaults.color === '#94a3b8',
+        'Chart.defaults.color 被设置为 #94a3b8（main.js 全局配置生效）');
+    });
+
+    // ===== 3. 项目画廊（真实页面的 renderProjectPlaceholders 输出）=====
+    runSuite('项目画廊（真实 DOM）', function() {
+      var gallery = doc.getElementById('project-gallery');
+      assertTruthy(gallery !== null, '#project-gallery 元素存在于真实页面');
+      assertTruthy(gallery.innerHTML.length > 50,
+        'gallery 内部有 HTML 内容（renderProjectPlaceholders 已执行）');
+
+      var items = gallery.querySelectorAll('.project-item');
+      assertEqual(items.length, 4,
+        '渲染出 4 张项目卡片');
+
+      var titles = Array.from(gallery.querySelectorAll('.project-item h4')).map(function(el){return el.textContent.trim()});
+      assertEqual(titles[0], '全球电商平台重构', '第 1 个项目标题');
+      assertEqual(titles[1], '企业级 AI 助手', '第 2 个项目标题');
+      assertEqual(titles[2], '遗留系统云迁移', '第 3 个项目标题');
+      assertEqual(titles[3], '移动端体验升级', '第 4 个项目标题');
+
+      var imgs = gallery.querySelectorAll('.project-item img');
+      assertEqual(imgs.length, 4, '共有 4 张图片');
+      assertTruthy(imgs[0].src.endsWith('.svg'), '第 1 张图片是 .svg 格式');
+      assertTruthy(imgs[0].alt.length > 0, '第 1 张图片有 alt 属性');
+      assertEqual(imgs[0].alt, '全球电商平台重构', '第 1 张图片 alt = 项目名');
+      assertTruthy(imgs[0].getAttribute('loading') === 'lazy',
+        '图片使用 lazy loading');
+
+      var descs = Array.from(gallery.querySelectorAll('.project-info p')).map(function(el){return el.textContent});
+      assertTruthy(descs[0].includes('15%'), '第 1 个项目描述包含转化率数据');
+      assertTruthy(descs[2].includes('K8s'), '第 3 个项目描述包含 K8s');
+    });
+
+    // ===== 4. Toast 点击交互（真实页面的事件监听器）=====
+    runSuite('Toast 点击交互（真实事件）', function() {
+      var gallery = doc.getElementById('project-gallery');
+      var items = gallery.querySelectorAll('.project-item');
+      assertTruthy(items.length > 0, '有可点击的项目卡片');
+
+      // 捕获 iframe body 上新增的 toast
+      var toastCountBefore = doc.body.querySelectorAll('.toast').length;
+
+      // 触发真实点击事件
+      items[0].click();
+
+      // toast 是 appendChild 到 body 上的——同步查询
+      var toastsAfter = doc.body.querySelectorAll('.toast');
+      assertEqual(toastsAfter.length, toastCountBefore + 1,
+        '点击第 1 个项目卡片后，body 新增 1 个 .toast 元素');
+      if (toastsAfter.length > toastCountBefore) {
+        var toastEl = toastsAfter[toastsAfter.length - 1];
+        assertIncludes(toastEl.textContent, '全球电商平台重构',
+          'toast 包含被点击项目的名称');
+        assertIncludes(toastEl.textContent, '已选择项目',
+          'toast 包含"已选择项目"前缀');
+      }
+
+      // 点第 2 个
+      items[1].click();
+      var toastsAfterSecond = doc.body.querySelectorAll('.toast');
+      assertEqual(toastsAfterSecond.length, toastCountBefore + 2,
+        '再点第 2 个卡片，body 新增到 2 个 toast');
+      if (toastsAfterSecond.length >= toastCountBefore + 2) {
+        var t2 = toastsAfterSecond[toastsAfterSecond.length - 1];
+        assertIncludes(t2.textContent, '企业级 AI 助手',
+          '第 2 次 toast 包含"企业级 AI 助手"');
+      }
+    });
+
+    // ===== 5. 反向验证 —— 故意写错的断言，证明测试框架能捕获错误 =====
+    // 这些用例**预期应该失败**。如果它们通过了，说明测试本身有问题。
+    runSuite('⚠ 反向验证（故意改坏 — 预期应失败）', function() {
+      // Markdown: 断言一个不存在的文本
+      assertIncludes(doc.getElementById('summary-content').textContent,
+        '这个字符串在页面中根本不存在XYZ123',
+        '[反向] 断言不存在文本 → 应该失败');
+
+      // 图表: 断言错误的类型
+      var gitInst = win.Chart.getChart(doc.getElementById('gitChart'));
+      assertEqual(gitInst.config.type, 'pie',
+        '[反向] Git 图表类型应为 pie（实际是 bar）→ 应该失败');
+
+      // 画廊: 断言错误的项目数量
+      assertEqual(doc.getElementById('project-gallery').querySelectorAll('.project-item').length,
+        99,
+        '[反向] 项目卡片应为 99 张（实际是 4）→ 应该失败');
+
+      // Toast: 断言点击后没有产生 toast（实际上产生了）
+      assertEqual(doc.body.querySelectorAll('.toast').length, 0,
+        '[反向] 点击后 toast 数应为 0（实际 > 0）→ 应该失败');
+    }, true);
+
+    renderSummary();
+  }
+
+  // 启动流程
+  iframe.addEventListener('load', function() {
+    var _r = getWinDoc();
+    waitForPageReady(_r.win, _r.doc).then(runAllTests);
+  });
+})();
+</script>
+</body>
+</html>
