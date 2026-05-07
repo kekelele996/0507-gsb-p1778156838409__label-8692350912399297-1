@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>核心模块测试</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #f1f5f9;
+            padding: 20px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1 { text-align: center; margin-bottom: 20px; color: #38bdf8; }
+        .summary {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid #334155;
+        }
+        .stats { display: flex; gap: 20px; margin-bottom: 15px; }
+        .stat {
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+        .stat.pass { background: #065f46; color: #10b981; }
+        .stat.fail { background: #7f1d1d; color: #f87171; }
+        .test-item {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .test-item.pass { background: #064e3b; border-left: 4px solid #10b981; }
+        .test-item.fail { background: #450a0a; border-left: 4px solid #f87171; }
+        .test-icon { font-size: 1.2rem; }
+        .test-name { font-weight: 500; }
+        .error {
+            margin-top: 8px;
+            padding: 10px;
+            background: #1f2937;
+            border-radius: 6px;
+            font-family: monospace;
+            color: #fca5a5;
+            white-space: pre-wrap;
+        }
+        iframe {
+            display: none;
+        }
+        button {
+            background: #6366f1;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        button:hover { background: #4f46e5; }
+        button:disabled { background: #475569; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <h1>核心模块测试</h1>
+    
+    <div class="summary">
+        <div class="stats">
+            <span class="stat pass" id="pass-count">通过: 0</span>
+            <span class="stat fail" id="fail-count">失败: 0</span>
+        </div>
+        <button id="run-btn">运行测试</button>
+    </div>
+
+    <div id="results"></div>
+
+    <iframe id="target-page" src="../index.html" onload="pageLoaded()"></iframe>
+
+    <script>
+        let pageLoaded = false;
+        let passCount = 0;
+        let failCount = 0;
+        let results = [];
+
+        function pageLoaded() {
+            pageLoaded = true;
+            console.log('目标页面已加载');
+        }
+
+        function getTargetDocument() {
+            const iframe = document.getElementById('target-page');
+            return iframe.contentDocument || iframe.contentWindow.document;
+        }
+
+        function expect(actual) {
+            return {
+                toBe(expected) {
+                    if (actual !== expected) {
+                        throw new Error(`期望: ${expected}, 实际: ${actual}`);
+                    }
+                },
+                toContain(expected) {
+                    if (!actual.includes(expected)) {
+                        throw new Error(`期望包含: ${expected}`);
+                    }
+                },
+                toHaveLength(expected) {
+                    if (actual.length !== expected) {
+                        throw new Error(`期望长度: ${expected}, 实际: ${actual.length}`);
+                    }
+                },
+                toBeTruthy() {
+                    if (!actual) {
+                        throw new Error(`期望为真值, 实际: ${actual}`);
+                    }
+                }
+            };
+        }
+
+        async function runTests() {
+            if (!pageLoaded) {
+                alert('页面尚未加载完成，请稍候...');
+                return;
+            }
+
+            passCount = 0;
+            failCount = 0;
+            results = [];
+            const doc = getTargetDocument();
+
+            const tests = [
+                {
+                    name: 'Markdown渲染: 验证专业成就标题已渲染',
+                    fn: () => {
+                        const summary = doc.getElementById('summary-content');
+                        expect(summary).toBeTruthy();
+                        const headings = summary.querySelectorAll('h1, h2, h3');
+                        expect(headings.length > 0).toBe(true);
+                        const hasProfessional = Array.from(headings).some(h => 
+                            h.textContent.includes('专业成就') || 
+                            h.textContent.includes('核心成就')
+                        );
+                        expect(hasProfessional).toBe(true);
+                    }
+                },
+                {
+                    name: '项目画廊: 验证4个项目卡片及图片已渲染',
+                    fn: () => {
+                        const gallery = doc.getElementById('project-gallery');
+                        expect(gallery).toBeTruthy();
+                        const items = gallery.querySelectorAll('.project-item');
+                        expect(items.length).toBe(4);
+                        const firstImg = items[0].querySelector('img');
+                        expect(firstImg).toBeTruthy();
+                        expect(firstImg.src).toContain('.svg');
+                        const firstTitle = items[0].querySelector('h4');
+                        expect(firstTitle.textContent.trim()).toBe('全球电商平台重构');
+                    }
+                },
+                {
+                    name: '图表渲染: 验证两个图表canvas已存在',
+                    fn: () => {
+                        const zentao = doc.getElementById('zentaoChart');
+                        const git = doc.getElementById('gitChart');
+                        expect(zentao).toBeTruthy();
+                        expect(git).toBeTruthy();
+                        expect(zentao.tagName.toLowerCase()).toBe('canvas');
+                        expect(git.tagName.toLowerCase()).toBe('canvas');
+                    }
+                },
+                {
+                    name: '点击交互: 验证点击项目卡片触发Toast',
+                    fn: async () => {
+                        const gallery = doc.getElementById('project-gallery');
+                        const firstItem = gallery.querySelector('.project-item');
+                        
+                        firstItem.click();
+                        
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                        
+                        const toast = doc.querySelector('.toast');
+                        expect(toast).toBeTruthy();
+                        expect(toast.textContent).toContain('已选择项目');
+                        expect(toast.textContent).toContain('全球电商平台重构');
+                        
+                        await new Promise(resolve => setTimeout(resolve, 50));
+                        doc.body.removeChild(toast);
+                    }
+                }
+            ];
+
+            for (const test of tests) {
+                const result = { name: test.name, passed: true, error: null };
+                try {
+                    await test.fn();
+                    passCount++;
+                } catch (err) {
+                    result.passed = false;
+                    result.error = err.message;
+                    failCount++;
+                }
+                results.push(result);
+            }
+
+            renderResults();
+        }
+
+        function renderResults() {
+            document.getElementById('pass-count').textContent = `通过: ${passCount}`;
+            document.getElementById('fail-count').textContent = `失败: ${failCount}`;
+            
+            const resultsEl = document.getElementById('results');
+            resultsEl.innerHTML = '';
+            
+            for (const result of results) {
+                const div = document.createElement('div');
+                div.className = `test-item ${result.passed ? 'pass' : 'fail'}`;
+                div.innerHTML = `
+                    <span class="test-icon">${result.passed ? '✓' : '✗'}</span>
+                    <span class="test-name">${result.name}</span>
+                `;
+                
+                if (result.error) {
+                    const err = document.createElement('div');
+                    err.className = 'error';
+                    err.textContent = result.error;
+                    div.appendChild(err);
+                }
+                
+                resultsEl.appendChild(div);
+            }
+        }
+
+        document.getElementById('run-btn').addEventListener('click', runTests);
+
+        setTimeout(() => {
+            if (pageLoaded) {
+                runTests();
+            }
+        }, 1000);
+    </script>
+</body>
+</html>
