@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2025年年度个人总结</title>
+  <link rel="stylesheet" href="src/style.css">
+  <script src="src/lib/marked.min.js"></script>
+  <script src="src/lib/chart.umd.min.js"></script>
+</head>
+
+<body>
+  <div id="app">
+    <header class="hero">
+      <div class="container hero-content">
+        <h1 class="animate-up">2025年度个人总结</h1>
+        <p class="subtitle animate-up delay-1">代码不止，成长不息 | 回顾与展望</p>
+      </div>
+      <div class="hero-bg"></div>
+    </header>
+
+    <main class="container">
+      <!-- Markdown Content Section -->
+      <section id="summary-content" class="card fade-in">
+        <div class="loading-spinner">正在加载内容...</div>
+      </section>
+
+      <!-- Project Gallery Section (Dynamic Injection Placeholder) -->
+      <section id="projects-section" class="card fade-in delay-2">
+        <div class="section-header">
+          <h2>重点项目展示</h2>
+          <div class="decoration-line"></div>
+        </div>
+        <div id="project-gallery" class="gallery-grid">
+          <!-- Project cards will be injected here via JS -->
+        </div>
+      </section>
+
+      <!-- Charts Section -->
+      <section id="statistics-section" class="card fade-in delay-3">
+        <div class="section-header">
+          <h2>数据活动分析</h2>
+          <div class="decoration-line"></div>
+        </div>
+        <div class="charts-grid">
+          <div class="chart-container">
+            <h3>禅道缺陷分布</h3>
+            <div class="chart-wrapper">
+              <canvas id="zentaoChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-container">
+            <h3>Git 代码提交概览</h3>
+            <div class="chart-wrapper">
+              <canvas id="gitChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container">
+        <p>&copy; 2025 个人年度总结 | Built with HTML5 & CSS3</p>
+      </div>
+    </footer>
+  </div>
+  <script src="src/main.js"></script>
+</body>
+
+</html>
